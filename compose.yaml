@@ -1,0 +1,14 @@
+# Local development database only. Run: docker compose up -d db
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: fragments
+      POSTGRES_USER: fragments
+      POSTGRES_PASSWORD: ${FRAGMENTS_DB_PASSWORD:?set FRAGMENTS_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - fragments-db:/var/lib/postgresql/data
+volumes:
+  fragments-db:
