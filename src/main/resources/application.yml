@@ -1,10 +1,12 @@
 spring:
   application:
     name: fragments-api
+  config:
+    import: optional:file:.env[.properties]
   datasource:
-    url: ${FRAGMENTS_DB_URL:jdbc:postgresql://localhost:5432/fragments}
-    username: ${FRAGMENTS_DB_USER:fragments}
-    password: ${FRAGMENTS_DB_PASSWORD}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fragments_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
@@ -16,7 +18,7 @@ fragments:
     username: ${FRAGMENTS_ADMIN_USERNAME}
     password-hash: ${FRAGMENTS_ADMIN_PASSWORD_HASH}
   jwt:
-    secret: ${FRAGMENTS_JWT_SECRET}
+    secret: ${JWT_SECRET}
     ttl: ${FRAGMENTS_JWT_TTL:8h}
   allowed-origins: ${FRAGMENTS_ALLOWED_ORIGINS:http://localhost:5173}
 
@@ -31,4 +33,5 @@ management:
 
 # Set to "framework" when running behind a reverse proxy so the login throttle sees real client IPs.
 server:
+  port: ${SERVER_PORT:8080}
   forward-headers-strategy: ${FRAGMENTS_FORWARD_HEADERS:none}
