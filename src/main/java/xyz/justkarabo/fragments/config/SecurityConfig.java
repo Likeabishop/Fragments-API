@@ -32,6 +32,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/manage/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                         // Public read endpoints arrive in M3 and must be added here explicitly.
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));

@@ -17,4 +17,19 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, UUID
     List<JournalEntry> findAllByEntryTypeOrderByUpdatedAtDesc(EntryType entryType);
 
     List<JournalEntry> findAllByStatusAndEntryTypeOrderByUpdatedAtDesc(EntryStatus status, EntryType entryType);
+
+    boolean existsBySlug(String slug);
+
+    java.util.Optional<JournalEntry> findBySlugAndStatusAndVisibilityNot(
+            String slug,
+            EntryStatus status,
+            Visibility visibility
+    );
+
+    java.util.List<JournalEntry> findAllByStatusAndVisibilityOrderByPublishedAtDesc(
+            EntryStatus status,
+            Visibility visibility
+    );
+
+    
 }

@@ -51,4 +51,19 @@ class ManageEntryController {
     EntryResponse update(@PathVariable UUID id, @Valid @RequestBody EntryRequest request) {
         return service.update(id, request);
     }
+
+    @PostMapping("/{id}/publish")
+EntryResponse publish(
+        @PathVariable UUID id,
+        @Valid @RequestBody EntryLifecycleRequest request) {
+    return service.publish(id, request.version());
+}
+
+@PostMapping("/{id}/unpublish")
+EntryResponse unpublish(
+        @PathVariable UUID id,
+        @Valid @RequestBody EntryLifecycleRequest request) {
+    return service.unpublish(id, request.version());
+}
+
 }

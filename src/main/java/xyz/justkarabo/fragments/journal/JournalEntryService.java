@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import xyz.justkarabo.fragments.error.ApiException;
 
+
 /** M2 scope: create, read and edit drafts. Publishing and public reads are M3. */
 @Service
 public class JournalEntryService {
@@ -99,4 +100,104 @@ public class JournalEntryService {
         }
         return List.copyOf(unique);
     }
+
+
+    @Transactional
+    public EntryResponse publish(UUID id, Long version) {
+        JournalEntry entry = find(id);
+
+        verifyVersion(entry, version);
+
+        if (entry.getStatus() == EntryStatus.PUBLISHED) {
+            throw ApiException.conflict("This entry is already published.");
+        }
+
+        if (entry.getTitle() == null || entry.getTitle().isBlank()) {
+            throw ApiException.badRequest("A title is required before publishing.");
+        }
+
+        if (entry.getContent() == null || entry.getContent().isBlank()) {
+            throw ApiException.badRequest("Content is required before publishing.");
+        }
+
+        String slug = entry.getSlug();
+
+        if (slug == null) {
+            slug = createUniqueSlug(entry.getTitle());
+        }
+
+        entry.publish(slug, clock.instant());
+
+        return EntryResponse.from(repository.saveAndFlush(entry));
+    }
+
+    @Transactional
+    public EntryResponse unpublish(UUID id, Long version) {
+        JournalEntry entry = find(id);
+
+        verifyVersion(entry, version);
+
+        if (entry.getStatus() != EntryStatus.PUBLISHED) {
+            throw ApiException.conflict("This entry is not published.");
+        }
+
+        entry.unpublish(clock.instant());
+
+        return EntryResponse.from(repository.saveAndFlush(entry));
+    }
+
+    private void verifyVersion(JournalEntry entry, Long version) {
+        if (version == null) {
+            throw ApiException.badRequest("version is required.");
+        }
+
+        if (!version.equals(entry.getVersion())) {
+            throw ApiException.conflict(
+                    "This entry was changed elsewhere. Reload it before continuing."
+            );
+        }
+    }
+
+    private String createUniqueSlug(String title) {
+        String baseSlug = SlugGenerator.generate(title);
+        String candidate = baseSlug;
+        int suffix = 2;
+
+        while (repository.existsBySlug(candidate)) {
+            String ending = "-" + suffix++;
+            int maxBaseLength = 120 - ending.length();
+
+            candidate = baseSlug.substring(
+                    0, Math.min(baseSlug.length(), maxBaseLength)
+            ) + ending;
+        }
+
+        return candidate;
+    }
+
+    @Transactional(readOnly = true)
+    public List<EntrySummaryResponse> listPublic() {
+        return repository
+                .findAllByStatusAndVisibilityOrderByPublishedAtDesc(
+                        EntryStatus.PUBLISHED,
+                        Visibility.PUBLIC
+                )
+                .stream()
+                .map(EntrySummaryResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public EntryResponse getPublic(String slug) {
+        JournalEntry entry = repository
+                .findBySlugAndStatusAndVisibilityNot(
+                        slug,
+                        EntryStatus.PUBLISHED,
+                        Visibility.PRIVATE
+                )
+                .orElseThrow(() -> ApiException.notFound("Entry not found."));
+
+        return EntryResponse.from(entry);
+    }
+
 }

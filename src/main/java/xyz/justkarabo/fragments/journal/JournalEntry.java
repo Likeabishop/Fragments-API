@@ -116,6 +116,32 @@ public class JournalEntry {
         return true;
     }
 
+
+public void publish(String slug, Instant now) {
+    if (status == EntryStatus.PUBLISHED) {
+        throw new IllegalStateException("Entry is already published.");
+    }
+
+    if (this.slug == null) {
+        this.slug = slug;
+    }
+
+    this.status = EntryStatus.PUBLISHED;
+    this.publishedAt = now;
+    this.updatedAt = now;
+}
+
+public void unpublish(Instant now) {
+    if (status != EntryStatus.PUBLISHED) {
+        throw new IllegalStateException("Entry is not published.");
+    }
+
+    this.status = EntryStatus.DRAFT;
+    this.publishedAt = null;
+    this.updatedAt = now;
+}
+
+
     public UUID getId() { return id; }
     public String getTitle() { return title; }
     public String getSlug() { return slug; }
