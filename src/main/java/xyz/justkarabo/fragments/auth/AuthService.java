@@ -47,6 +47,9 @@ public class AuthService {
                 properties.auth().username().getBytes(StandardCharsets.UTF_8));
         boolean passwordMatches = passwordMatches(request.password());
 
+        System.out.println("Username matches: " + usernameMatches);
+System.out.println("Password matches: " + passwordMatches);
+
         if (!(usernameMatches && passwordMatches)) {
             throttle.recordFailure(clientKey);
             // One message for both cases: do not reveal which part was wrong.
