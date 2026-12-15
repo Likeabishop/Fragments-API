@@ -3,14 +3,21 @@ spring:
     name: fragments-api
   config:
     import: optional:file:.env[.properties]
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/fragments_db}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
+
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate   # Flyway owns the schema; Hibernate only checks it matches.
+      ddl-auto: validate
+
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
 
 # Required settings have no defaults on purpose: the app refuses to start if they are missing.
 fragments:
@@ -35,3 +42,8 @@ management:
 server:
   port: ${SERVER_PORT:8080}
   forward-headers-strategy: ${FRAGMENTS_FORWARD_HEADERS:none}
+
+cloudinary:
+  cloud-name: ${CLOUDINARY_CLOUD_NAME}
+  api-key: ${CLOUDINARY_API_KEY}
+  api-secret: ${CLOUDINARY_API_SECRET}

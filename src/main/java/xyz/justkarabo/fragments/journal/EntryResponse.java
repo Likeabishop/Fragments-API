@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Full entry. Field names match the frontend's JournalEntry type. */
 public record EntryResponse(
         UUID id,
         String title,
@@ -18,14 +17,32 @@ public record EntryResponse(
         Instant updatedAt,
         Instant publishedAt,
         List<String> tags,
-        /** Always empty until media support (M4). */
-        List<Object> media,
+        List<JournalMediaResponse> media,
         long version) {
 
-    static EntryResponse from(JournalEntry e) {
+    static EntryResponse from(JournalEntry entry) {
+        return from(entry, List.of());
+    }
+
+    static EntryResponse from(
+            JournalEntry entry,
+            List<JournalMediaResponse> media) {
+
         return new EntryResponse(
-                e.getId(), e.getTitle(), e.getSlug(), e.getContent(), e.getExcerpt(), e.getEntryType(),
-                e.getVisibility(), e.getStatus(), e.getCreatedAt(), e.getUpdatedAt(), e.getPublishedAt(),
-                List.copyOf(e.getTags()), List.of(), e.getVersion());
+                entry.getId(),
+                entry.getTitle(),
+                entry.getSlug(),
+                entry.getContent(),
+                entry.getExcerpt(),
+                entry.getEntryType(),
+                entry.getVisibility(),
+                entry.getStatus(),
+                entry.getCreatedAt(),
+                entry.getUpdatedAt(),
+                entry.getPublishedAt(),
+                List.copyOf(entry.getTags()),
+                List.copyOf(media),
+                entry.getVersion()
+        );
     }
 }
