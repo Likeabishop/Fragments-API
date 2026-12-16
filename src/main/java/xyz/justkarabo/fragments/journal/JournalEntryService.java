@@ -199,29 +199,41 @@ public class JournalEntryService {
 
     @Transactional(readOnly = true)
 public List<EntrySummaryResponse> listPublic() {
-    return listPublic(null);
+    return listPublic(null, null);
 }
 
 @Transactional(readOnly = true)
 public List<EntrySummaryResponse> listPublic(String query) {
-    List<JournalEntry> entries;
+    return listPublic(query, null);
+}
 
-    if (query == null || query.isBlank()) {
-        entries = repository.findAllByStatusAndVisibilityOrderByPublishedAtDesc(
-                EntryStatus.PUBLISHED,
-                Visibility.PUBLIC
-        );
-    } else {
-        entries = repository.searchPublicEntries(
-                EntryStatus.PUBLISHED,
-                Visibility.PUBLIC,
-                query.strip()
-        );
-    }
+@Transactional(readOnly = true)
+public List<EntrySummaryResponse> listPublic(String query, String tag) {
+    String normalisedQuery = query == null || query.isBlank()
+            ? null
+            : query.strip();
 
-    return entries.stream()
+    String normalisedTag = tag == null || tag.isBlank()
+            ? null
+            : normaliseTags(List.of(tag)).stream()
+                    .findFirst()
+                    .orElse(null);
+
+    return repository.searchPublicEntries(
+                    EntryStatus.PUBLISHED,
+                    Visibility.PUBLIC,
+                    normalisedQuery,
+                    normalisedTag)
+            .stream()
             .map(EntrySummaryResponse::from)
             .toList();
+}
+
+@Transactional(readOnly = true)
+public List<String> listPublicTags() {
+    return repository.findDistinctPublicTags(
+            EntryStatus.PUBLISHED,
+            Visibility.PUBLIC);
 }
 
     @Transactional(readOnly = true)

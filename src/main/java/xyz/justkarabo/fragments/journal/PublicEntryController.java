@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/public/entries")
+@RequestMapping("/api/public")
 public class PublicEntryController {
 
     private final JournalEntryService service;
@@ -17,13 +17,19 @@ public class PublicEntryController {
         this.service = service;
     }
 
-    @GetMapping
+    @GetMapping("/entries")
     public List<EntrySummaryResponse> list(
-            @RequestParam(required = false) String q) {
-        return service.listPublic(q);
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String tag) {
+        return service.listPublic(q, tag);
     }
 
-    @GetMapping("/{slug}")
+    @GetMapping("/tags")
+    public List<String> tags() {
+        return service.listPublicTags();
+    }
+
+    @GetMapping("/entries/{slug}")
     public EntryResponse get(@PathVariable String slug) {
         return service.getPublic(slug);
     }
