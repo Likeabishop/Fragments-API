@@ -85,7 +85,7 @@ public class CloudinaryStorageService {
     private String resourceType(MediaKind kind) {
         return switch (kind) {
             case IMAGE -> "image";
-            case AUDIO -> "video";
+            case VIDEO, AUDIO -> "video";
         };
     }
 }

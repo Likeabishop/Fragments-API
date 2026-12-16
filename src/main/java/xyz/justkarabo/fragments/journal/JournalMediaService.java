@@ -13,7 +13,7 @@ import xyz.justkarabo.fragments.error.ApiException;
 public class JournalMediaService {
 
     private static final long MAX_IMAGE_SIZE = 10 * 1024 * 1024;
-    private static final long MAX_AUDIO_SIZE = 25 * 1024 * 1024;
+    private static final long MAX_VIDEO_SIZE = 100 * 1024 * 1024;
 
     private final JournalEntryRepository entryRepository;
     private final JournalMediaRepository mediaRepository;
@@ -50,18 +50,19 @@ public class JournalMediaService {
             throw ApiException.badRequest("An upload file is required.");
         }
 
-        long maxSize = kind == MediaKind.IMAGE
-                ? MAX_IMAGE_SIZE
-                : MAX_AUDIO_SIZE;
+        long maxSize = switch (kind) {
+            case IMAGE -> MAX_IMAGE_SIZE;
+            case VIDEO -> MAX_VIDEO_SIZE;
+            case AUDIO -> throw ApiException.badRequest(
+                    "Audio uploads are not supported.");
+        };
 
         if (file.getSize() > maxSize) {
             throw ApiException.badRequest(
                     kind == MediaKind.IMAGE
                             ? "Images must not exceed 10 MB."
-                            : "Audio files must not exceed 25 MB."
-            );
+                            : "Videos must not exceed 100 MB.");
         }
-
         byte[] bytes;
 
         try {
@@ -78,8 +79,7 @@ public class JournalMediaService {
 
         if (format == null) {
             throw ApiException.badRequest(
-                    "Unsupported or invalid " + kind.name().toLowerCase() + " file."
-            );
+                    "Unsupported or invalid " + kind.name().toLowerCase() + " file.");
         }
 
         String normalizedAlt = normalize(alt);
@@ -92,20 +92,35 @@ public class JournalMediaService {
         CloudinaryUploadResult uploaded = storageService.upload(
                 bytes,
                 requestedPublicId,
-                kind
-        );
+                kind);
 
-        if (uploaded == null
-                || isBlank(uploaded.publicId())
-                || isBlank(uploaded.resourceType())
-                || isBlank(uploaded.url())
-                || uploaded.fileSizeBytes() <= 0) {
-            throw new IllegalStateException(
-                    "Cloudinary returned incomplete upload information."
-            );
-        }
+        String expectedResourceType = switch (kind) {
+            case IMAGE -> "image";
+            case VIDEO -> "video";
+            case AUDIO -> throw ApiException.badRequest(
+                    "Audio uploads are not supported.");
+        };
+
+        String uploadedPublicId = uploaded != null
+                && !isBlank(uploaded.publicId())
+                        ? uploaded.publicId()
+                        : requestedPublicId;
+
+        String uploadedResourceType = uploaded != null
+                && !isBlank(uploaded.resourceType())
+                        ? uploaded.resourceType()
+                        : expectedResourceType;
 
         try {
+            if (uploaded == null
+                    || isBlank(uploaded.publicId())
+                    || isBlank(uploaded.resourceType())
+                    || isBlank(uploaded.url())
+                    || uploaded.fileSizeBytes() <= 0) {
+                throw new IllegalStateException(
+                        "Cloudinary returned incomplete upload information.");
+            }
+
             JournalMedia media = JournalMedia.create(
                     entry,
                     kind,
@@ -117,19 +132,16 @@ public class JournalMediaService {
                     uploaded.durationSeconds(),
                     normalizedAlt,
                     normalizedCaption,
-                    clock.instant()
-            );
+                    clock.instant());
 
             return JournalMediaResponse.from(
-                    mediaRepository.saveAndFlush(media)
-            );
+                    mediaRepository.saveAndFlush(media));
 
         } catch (RuntimeException persistenceFailure) {
             try {
                 storageService.delete(
-                        uploaded.publicId(),
-                        uploaded.resourceType()
-                );
+                        uploadedPublicId,
+                        uploadedResourceType);
             } catch (RuntimeException cleanupFailure) {
                 persistenceFailure.addSuppressed(cleanupFailure);
             }
@@ -160,8 +172,7 @@ public class JournalMediaService {
 
         storageService.delete(
                 media.getPublicId(),
-                media.getResourceType()
-        );
+                media.getResourceType());
 
         mediaRepository.delete(media);
     }
@@ -193,35 +204,25 @@ public class JournalMediaService {
             return null;
         }
 
-        if (startsWithAscii(bytes, 0, "ID3")
-                || isMp3Frame(bytes)) {
-            return "mp3";
-        }
+        if (kind == MediaKind.VIDEO) {
 
-        if (startsWithAscii(bytes, 0, "RIFF")
-                && startsWithAscii(bytes, 8, "WAVE")) {
-            return "wav";
-        }
+            // WebM container signature
+            if (startsWith(bytes, 0x1A, 0x45, 0xDF, 0xA3)) {
+                return "webm";
+            }
 
-        if (startsWithAscii(bytes, 0, "OggS")) {
-            return "ogg";
-        }
+            // ISO Base Media File Format: MP4 and MOV
+            if (startsWithAscii(bytes, 4, "ftyp")) {
 
-        if (startsWith(bytes, 0x1A, 0x45, 0xDF, 0xA3)) {
-            return "webm";
-        }
+                if (startsWithAscii(bytes, 8, "qt  ")) {
+                    return "mov";
+                }
 
-        if (startsWithAscii(bytes, 4, "ftyp")) {
-            return "m4a";
+                return "mp4";
+            }
         }
 
         return null;
-    }
-
-    private boolean isMp3Frame(byte[] bytes) {
-        return bytes.length >= 2
-                && (bytes[0] & 0xFF) == 0xFF
-                && ((bytes[1] & 0xE0) == 0xE0);
     }
 
     private boolean startsWith(byte[] bytes, int... signature) {
@@ -266,14 +267,12 @@ public class JournalMediaService {
 
         if (alt != null && alt.length() > 500) {
             throw ApiException.badRequest(
-                    "Alternative text must not exceed 500 characters."
-            );
+                    "Alternative text must not exceed 500 characters.");
         }
 
         if (caption != null && caption.length() > 500) {
             throw ApiException.badRequest(
-                    "Caption must not exceed 500 characters."
-            );
+                    "Caption must not exceed 500 characters.");
         }
     }
 

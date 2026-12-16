@@ -188,6 +188,58 @@ void authenticatedAuthorCanUploadAndListImageMedia() throws Exception {
 }
 
     @Test
+void publicSearchMatchesTitleAndContentCaseInsensitively() throws Exception {
+    createPublishedEntry(
+            "Quantum Creativity Journal",
+            "Exploring ideas and imagination.",
+            "PUBLIC"
+    );
+
+    createPublishedEntry(
+            "Personal Reflection",
+            "My thoughts about personal growth.",
+            "PUBLIC"
+    );
+
+    createPublishedEntry(
+        "Quantum Private Notes",
+        "Private thoughts about quantum theory.",
+        "PRIVATE"
+);
+
+createPublishedEntry(
+        "Quantum Unlisted Notes",
+        "Unlisted thoughts about quantum theory.",
+        "UNLISTED"
+);
+
+    HttpResponse<String> titleSearch = send(
+            "GET",
+            "/api/public/entries?q=QUANTUM",
+            null,
+            null
+    );
+
+    assertEquals(200, titleSearch.statusCode());
+    assertTrue(titleSearch.body().contains("Quantum Creativity Journal"));
+    assertFalse(titleSearch.body().contains("Personal Reflection"));
+
+    assertFalse(titleSearch.body().contains("Quantum Private Notes"));
+assertFalse(titleSearch.body().contains("Quantum Unlisted Notes"));
+
+    HttpResponse<String> contentSearch = send(
+            "GET",
+            "/api/public/entries?q=IMAGINATION",
+            null,
+            null
+    );
+
+    assertEquals(200, contentSearch.statusCode());
+    assertTrue(contentSearch.body().contains("Quantum Creativity Journal"));
+    assertFalse(contentSearch.body().contains("Personal Reflection"));
+}
+
+    @Test
     void publicMediaRespectsEntryVisibility() throws Exception {
         when(storageService.upload(any(byte[].class), anyString(), eq(MediaKind.IMAGE)))
                 .thenReturn(
@@ -239,6 +291,35 @@ void authenticatedAuthorCanUploadAndListImageMedia() throws Exception {
         verify(storageService, org.mockito.Mockito.times(3))
                 .upload(any(byte[].class), anyString(), eq(MediaKind.IMAGE));
     }
+
+    private String createPublishedEntry(
+        String title,
+        String content,
+        String visibility
+) throws Exception {
+
+    HttpResponse<String> created = send(
+            "POST",
+            "/api/manage/entries",
+            token,
+            entryJson(title, content, "REFLECTION", visibility, "[]", null)
+    );
+
+    assertEquals(201, created.statusCode());
+
+    String entryId = extract(created.body(), "\"id\":\"([^\"]+)\"");
+
+    HttpResponse<String> published = send(
+            "POST",
+            "/api/manage/entries/" + entryId + "/publish",
+            token,
+            "{\"version\":0}"
+    );
+
+    assertEquals(200, published.statusCode());
+
+    return extract(published.body(), "\"slug\":\"([^\"]+)\"");
+}
 
     private String createPublishedEntryWithImage(String title, String visibility)
             throws Exception {
@@ -340,6 +421,41 @@ void authenticatedAuthorCanUploadAndListImageMedia() throws Exception {
     }
 
     @Test
+void authenticatedAuthorCannotUploadAudioMedia() throws Exception {
+    HttpResponse<String> created = send(
+            "POST",
+            "/api/manage/entries",
+            token,
+            entryJson("Audio rejection test", "Audio is unsupported.", "REFLECTION", "PRIVATE", "[]", null)
+    );
+
+    assertEquals(201, created.statusCode());
+
+    String entryId = extract(created.body(), "\"id\":\"([^\"]+)\"");
+
+    byte[] audio = new byte[] {
+            0x49, 0x44, 0x33
+    };
+
+    HttpResponse<String> response = sendMultipart(
+            "/api/manage/entries/" + entryId + "/media",
+            token,
+            "AUDIO",
+            "test.mp3",
+            "audio/mpeg",
+            audio
+    );
+
+    assertEquals(400, response.statusCode());
+
+    verify(storageService, never()).upload(
+            any(byte[].class),
+            anyString(),
+            eq(MediaKind.AUDIO)
+    );
+}
+
+    @Test
 void invalidImageContentIsRejectedBeforeCloudinaryUpload() throws Exception {
     HttpResponse<String> created = send(
             "POST",
@@ -397,50 +513,53 @@ void unauthenticatedAuthorCannotUploadMedia() throws Exception {
 }
 
 @Test
-void authenticatedAuthorCanUploadAudioMedia() throws Exception {
+void authenticatedAuthorCanUploadVideoMedia() throws Exception {
     HttpResponse<String> created = send(
             "POST",
             "/api/manage/entries",
             token,
-            entryJson("Audio test", "Testing audio uploads.", "REFLECTION", "PRIVATE", "[]", null)
+            entryJson("Video test", "Testing video uploads.", "REFLECTION", "PRIVATE", "[]", null)
     );
 
     assertEquals(201, created.statusCode());
 
     String entryId = extract(created.body(), "\"id\":\"([^\"]+)\"");
 
-    byte[] mp3 = new byte[] {
-            0x49, 0x44, 0x33
+    byte[] mp4 = new byte[] {
+            0x00, 0x00, 0x00, 0x10,
+            0x66, 0x74, 0x79, 0x70,
+            0x69, 0x73, 0x6F, 0x6D,
+            0x00, 0x00, 0x00, 0x00
     };
 
-    when(storageService.upload(any(byte[].class), anyString(), eq(MediaKind.AUDIO)))
+    when(storageService.upload(any(byte[].class), anyString(), eq(MediaKind.VIDEO)))
             .thenReturn(new CloudinaryUploadResult(
-                    "fragments/journal/test-audio",
+                    "fragments/journal/test-video",
                     "video",
-                    "https://res.cloudinary.com/test-cloud/video/upload/test-audio.mp3",
-                    "mp3",
-                    mp3.length,
+                    "https://res.cloudinary.com/test-cloud/video/upload/test-video.mp4",
+                    "mp4",
+                    mp4.length,
                     null
             ));
 
     HttpResponse<String> uploaded = sendMultipart(
             "/api/manage/entries/" + entryId + "/media",
             token,
-            "AUDIO",
-            "test.mp3",
-            "audio/mpeg",
-            mp3
+            "VIDEO",
+            "test.mp4",
+            "video/mp4",
+            mp4
     );
 
     assertEquals(201, uploaded.statusCode());
-    assertTrue(uploaded.body().contains("\"kind\":\"AUDIO\""));
-    assertTrue(uploaded.body().contains("\"format\":\"mp3\""));
-    assertTrue(uploaded.body().contains("\"fileSizeBytes\":3"));
+    assertTrue(uploaded.body().contains("\"kind\":\"VIDEO\""));
+    assertTrue(uploaded.body().contains("\"format\":\"mp4\""));
+    assertTrue(uploaded.body().contains("\"fileSizeBytes\":16"));
 
     verify(storageService).upload(
             any(byte[].class),
             anyString(),
-            eq(MediaKind.AUDIO)
+            eq(MediaKind.VIDEO)
     );
 }
 
@@ -508,6 +627,32 @@ void authenticatedAuthorCanDeleteMedia() throws Exception {
             "fragments/journal/delete-test",
             "image"
     );
+}
+
+    @Test
+void publicSearchWithBlankQueryReturnsAllPublicEntries() throws Exception {
+    createPublishedEntry(
+            "First Public Entry",
+            "First entry content.",
+            "PUBLIC"
+    );
+
+    createPublishedEntry(
+            "Second Public Entry",
+            "Second entry content.",
+            "PUBLIC"
+    );
+
+    HttpResponse<String> response = send(
+            "GET",
+            "/api/public/entries?q=%20%20",
+            null,
+            null
+    );
+
+    assertEquals(200, response.statusCode());
+    assertTrue(response.body().contains("First Public Entry"));
+    assertTrue(response.body().contains("Second Public Entry"));
 }
 
         @Test

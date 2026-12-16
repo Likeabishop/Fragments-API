@@ -14,10 +14,10 @@ spring:
     hibernate:
       ddl-auto: validate
 
-  servlet:
-    multipart:
-      max-file-size: 25MB
-      max-request-size: 26MB
+    servlet:
+      multipart:
+        max-file-size: 100MB
+        max-request-size: 105MB
 
 # Required settings have no defaults on purpose: the app refuses to start if they are missing.
 fragments:

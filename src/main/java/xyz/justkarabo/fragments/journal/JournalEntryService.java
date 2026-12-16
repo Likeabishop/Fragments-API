@@ -198,16 +198,31 @@ public class JournalEntryService {
     }
 
     @Transactional(readOnly = true)
-    public List<EntrySummaryResponse> listPublic() {
-        return repository
-                .findAllByStatusAndVisibilityOrderByPublishedAtDesc(
-                        EntryStatus.PUBLISHED,
-                        Visibility.PUBLIC
-                )
-                .stream()
-                .map(EntrySummaryResponse::from)
-                .toList();
+public List<EntrySummaryResponse> listPublic() {
+    return listPublic(null);
+}
+
+@Transactional(readOnly = true)
+public List<EntrySummaryResponse> listPublic(String query) {
+    List<JournalEntry> entries;
+
+    if (query == null || query.isBlank()) {
+        entries = repository.findAllByStatusAndVisibilityOrderByPublishedAtDesc(
+                EntryStatus.PUBLISHED,
+                Visibility.PUBLIC
+        );
+    } else {
+        entries = repository.searchPublicEntries(
+                EntryStatus.PUBLISHED,
+                Visibility.PUBLIC,
+                query.strip()
+        );
     }
+
+    return entries.stream()
+            .map(EntrySummaryResponse::from)
+            .toList();
+}
 
     @Transactional(readOnly = true)
     public EntryResponse getPublic(String slug) {

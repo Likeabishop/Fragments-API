@@ -3,11 +3,9 @@ package xyz.justkarabo.fragments.journal;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-/**
- * Four derived queries instead of one nullable-parameter query: null enum parameters are a known
- * source of type-inference errors on PostgreSQL.
- */
 public interface JournalEntryRepository extends JpaRepository<JournalEntry, UUID> {
 
     List<JournalEntry> findAllByOrderByUpdatedAtDesc();
@@ -16,7 +14,10 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, UUID
 
     List<JournalEntry> findAllByEntryTypeOrderByUpdatedAtDesc(EntryType entryType);
 
-    List<JournalEntry> findAllByStatusAndEntryTypeOrderByUpdatedAtDesc(EntryStatus status, EntryType entryType);
+    List<JournalEntry> findAllByStatusAndEntryTypeOrderByUpdatedAtDesc(
+            EntryStatus status,
+            EntryType entryType
+    );
 
     boolean existsBySlug(String slug);
 
@@ -26,10 +27,24 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, UUID
             Visibility visibility
     );
 
-    java.util.List<JournalEntry> findAllByStatusAndVisibilityOrderByPublishedAtDesc(
+    List<JournalEntry> findAllByStatusAndVisibilityOrderByPublishedAtDesc(
             EntryStatus status,
             Visibility visibility
     );
 
-    
+    @Query("""
+            SELECT e FROM JournalEntry e
+            WHERE e.status = :status
+              AND e.visibility = :visibility
+              AND (
+                  LOWER(COALESCE(e.title, '')) LIKE LOWER(CONCAT('%', :query, '%'))
+                  OR LOWER(e.content) LIKE LOWER(CONCAT('%', :query, '%'))
+              )
+            ORDER BY e.publishedAt DESC
+            """)
+    List<JournalEntry> searchPublicEntries(
+            @Param("status") EntryStatus status,
+            @Param("visibility") Visibility visibility,
+            @Param("query") String query
+    );
 }
