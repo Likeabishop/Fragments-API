@@ -80,7 +80,7 @@ public class JournalEntryService {
                 content,
                 ExcerptGenerator.from(content),
                 request.entryType(),
-                request.expressionFormat(),
+                request.expressionFormat() == null ? ExpressionFormat.WRITTEN : request.expressionFormat(),
                 request.visibility(),
                 normaliseTags(request.tags()),
                 clock.instant());
