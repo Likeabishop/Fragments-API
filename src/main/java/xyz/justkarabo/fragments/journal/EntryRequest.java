@@ -13,6 +13,7 @@ public record EntryRequest(
         @Size(max = 200) String title,
         @NotNull @Size(max = 200_000) String content,
         @NotNull EntryType entryType,
+        ExpressionFormat expressionFormat,
         @NotNull Visibility visibility,
         @Size(max = 10) List<@NotBlank @Size(max = 40) String> tags,
         Long version) {}

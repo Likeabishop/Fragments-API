@@ -43,6 +43,10 @@ public class JournalEntry {
     private EntryType entryType;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "expression_format", nullable = false, length = 20)
+    private ExpressionFormat expressionFormat;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Visibility visibility;
 
@@ -81,6 +85,7 @@ public class JournalEntry {
         entry.content = "";
         entry.excerpt = "";
         entry.entryType = EntryType.REFLECTION;
+        entry.expressionFormat = ExpressionFormat.WRITTEN;
         entry.visibility = Visibility.PRIVATE;
         return entry;
     }
@@ -94,12 +99,14 @@ public class JournalEntry {
             String content,
             String excerpt,
             EntryType entryType,
+            ExpressionFormat expressionFormat,
             Visibility visibility,
             List<String> newTags,
             Instant now) {
         boolean unchanged = Objects.equals(this.title, title)
                 && this.content.equals(content)
                 && this.entryType == entryType
+                && this.expressionFormat == expressionFormat
                 && this.visibility == visibility
                 && this.tags.equals(newTags);
         if (unchanged) {
@@ -109,6 +116,7 @@ public class JournalEntry {
         this.content = content;
         this.excerpt = excerpt;
         this.entryType = entryType;
+        this.expressionFormat = expressionFormat;
         this.visibility = visibility;
         this.tags.clear();
         this.tags.addAll(newTags);
@@ -148,6 +156,7 @@ public void unpublish(Instant now) {
     public String getContent() { return content; }
     public String getExcerpt() { return excerpt; }
     public EntryType getEntryType() { return entryType; }
+    public ExpressionFormat getExpressionFormat() { return expressionFormat; }
     public Visibility getVisibility() { return visibility; }
     public EntryStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
