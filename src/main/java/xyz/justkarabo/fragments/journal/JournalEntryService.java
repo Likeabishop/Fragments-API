@@ -80,6 +80,7 @@ public class JournalEntryService {
                 content,
                 ExcerptGenerator.from(content),
                 request.entryType(),
+                request.expressionFormat(),
                 request.visibility(),
                 normaliseTags(request.tags()),
                 clock.instant());
@@ -139,8 +140,11 @@ public class JournalEntryService {
             throw ApiException.badRequest("A title is required before publishing.");
         }
 
-        if (entry.getContent() == null || entry.getContent().isBlank()) {
-            throw ApiException.badRequest("Content is required before publishing.");
+        boolean hasVideo = !findMedia(entry.getId()).stream()
+                .filter(media -> media.kind() == MediaKind.VIDEO)
+                .toList().isEmpty();
+        if ((entry.getContent() == null || entry.getContent().isBlank()) && !hasVideo) {
+            throw ApiException.badRequest("Add written content or a video before publishing.");
         }
 
         String slug = entry.getSlug();
